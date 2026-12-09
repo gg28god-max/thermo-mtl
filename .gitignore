@@ -28,6 +28,7 @@ yarn-error.log*
 # raw osm map cache
 *.osm
 *.osm.pbf
+Blender-Blosm/
 
 # typescript
 *.tsbuildinfo

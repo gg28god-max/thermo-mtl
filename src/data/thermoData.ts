@@ -102,20 +102,20 @@ export const CAMERA_PRESETS: CameraPreset[] = [
   {
     id: 1,
     label: { en: "Cam 1", fr: "Cam 1" },
-    position: [13.5, 11.2, 14.5],
-    target: [0, 0.8, 0],
+    position: [13.5, 10.5, 14.2],
+    target: [-0.5, 0.8, 0.2],
   },
   {
     id: 2,
     label: { en: "Cam 2", fr: "Cam 2" },
-    position: [-12.5, 9.5, 11.5],
-    target: [-1.5, 1.0, 0.5],
+    position: [-10.2, 5.8, 9.2],
+    target: [-2.2, 1.1, -0.5],
   },
   {
     id: 3,
     label: { en: "Cam 3", fr: "Cam 3" },
-    position: [10.5, 14.5, -10.5],
-    target: [1.5, 1.2, -1.0],
+    position: [6.8, 17.5, -11.8],
+    target: [0, 0.6, -0.8],
   },
 ];
 
