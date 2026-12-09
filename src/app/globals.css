@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Daylight (Light Studio) frosted-glass tokens */
+  --surface-glass: rgba(255, 255, 255, 0.80);
+  --surface-glass-subtle: rgba(238, 241, 244, 0.78);
+  --surface-pill-active: rgba(255, 255, 255, 0.96);
+  --border-glass: rgba(255, 255, 255, 0.88);
+  --border-divider: rgba(17, 24, 39, 0.10);
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --accent-heat: #e86a4a;
+  --accent-heat-soft: rgba(252, 226, 220, 0.95);
+  --accent-heat-text: #b83b24;
+  --accent-cool: #2f9e72;
+  --accent-cool-soft: rgba(220, 243, 231, 0.95);
+  --accent-cool-text: #176b4c;
+  --shadow-glass: 0 12px 32px -4px rgba(10, 18, 30, 0.12);
+}
+
+[data-mode="thermal"] {
+  color-scheme: dark;
+  /* Thermal (Dark Infrared Scanner) frosted-glass tokens */
+  --surface-glass: rgba(18, 24, 32, 0.78);
+  --surface-glass-subtle: rgba(30, 38, 49, 0.82);
+  --surface-pill-active: rgba(50, 61, 75, 0.94);
+  --border-glass: rgba(255, 255, 255, 0.16);
+  --border-divider: rgba(255, 255, 255, 0.12);
+  --text-primary: #f8fafc;
+  --text-secondary: #9ca3af;
+  --text-muted: #718096;
+  --accent-heat: #ec5e45;
+  --accent-heat-soft: rgba(105, 34, 28, 0.85);
+  --accent-heat-text: #ffd6ce;
+  --accent-cool: #34c38f;
+  --accent-cool-soft: rgba(22, 58, 46, 0.90);
+  --accent-cool-text: #7ee8be;
+  --shadow-glass: 0 16px 36px -4px rgba(0, 0, 0, 0.42);
+}
+
+body {
+  font-family: var(--font-sans);
+  background: #d6d3cb;
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100dvh;
+}
+
+[data-mode="thermal"] body,
+body[data-mode="thermal"] {
+  background: #131820;
+}
+
+.hud-glass {
+  background: var(--surface-glass);
+  border: 1px solid var(--border-glass);
+  box-shadow: var(--shadow-glass);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  transition: background-color 280ms ease, border-color 280ms ease, color 280ms ease;
+}
+
+dialog.ux-drawer-dialog {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+dialog.ux-drawer-dialog::backdrop {
+  background: rgba(8, 12, 18, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
