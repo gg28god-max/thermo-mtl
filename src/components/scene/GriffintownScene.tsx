@@ -360,8 +360,23 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
         }
 
         const isRoof = matName.includes("roof");
+        const isDetail = matName.includes("architectural_detail");
+        const isMarking = matName.includes("road_marking");
 
-        if (zoneId && isRoof) {
+        if (isMarking) {
+          m.map = null;
+          m.color.set(isThermal ? "#475569" : "#f3f1eb");
+          m.emissive.set("#000000");
+          m.emissiveIntensity = 0;
+          m.roughness = 0.85;
+        } else if (isDetail) {
+          m.map = null;
+          m.color.set(isThermal ? "#2d3848" : "#cfcbc2");
+          m.emissive.set("#000000");
+          m.emissiveIntensity = 0;
+          m.roughness = 0.72;
+          m.metalness = 0.18;
+        } else if (zoneId && isRoof) {
           const isCooled = activeZones[zoneId];
           const accent = getZoneAccent(isCooled, colorBlindScale);
           m.map = isCooled ? greenTex : null;
