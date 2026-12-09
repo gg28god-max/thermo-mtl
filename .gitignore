@@ -25,6 +25,10 @@ yarn-error.log*
 # vercel
 .vercel
 
+# raw osm map cache
+*.osm
+*.osm.pbf
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
