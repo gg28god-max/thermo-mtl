@@ -3,7 +3,7 @@
 import React, { useRef, useEffect, useState, useMemo, Suspense } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Html, ContactShadows, useGLTF } from "@react-three/drei";
+import { OrbitControls, Html, ContactShadows, useGLTF, Environment } from "@react-three/drei";
 import { EffectComposer, Bloom } from "@react-three/postprocessing";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import gsap from "gsap";
@@ -15,10 +15,6 @@ import { createFacadeTexture, createGreenRoofTexture, ensureBoxUVs } from "./arc
 const MODEL_PATH = "/models/griffintown.glb";
 const MODEL_SCALE = 0.06; // Blosm meters -> ~21 world units wide
 
-/**
- * Matches real Blosm ÉTS / Griffintown node names even after Three.js GLTFLoader
- * sanitizes spaces/hyphens into underscores or appends _1 / _2 for multi-material primitives.
- */
 function matchZoneId(rawName: string): ZoneId | null {
   const n = rawName
     .toLowerCase()
@@ -41,66 +37,10 @@ function getZoneAccent(isCooled: boolean, colorBlind: boolean): string {
   return isCooled ? "#34e0a1" : "#ff6b4a";
 }
 
-function ZoneRoofHalo({
-  center,
-  size,
-  maxY,
-  color,
-  isThermal,
-  pulse,
-}: {
-  center: THREE.Vector3;
-  size: THREE.Vector3;
-  maxY: number;
-  color: string;
-  isThermal: boolean;
-  pulse: boolean;
-}) {
-  const matRef = useRef<THREE.MeshStandardMaterial>(null);
-  const baseIntensity = isThermal ? 2.6 : 1.45;
-
-  useFrame(({ clock }) => {
-    if (!matRef.current) return;
-    if (!pulse) {
-      matRef.current.emissiveIntensity = baseIntensity;
-      return;
-    }
-    matRef.current.emissiveIntensity =
-      baseIntensity + Math.sin(clock.elapsedTime * 2.4) * (isThermal ? 0.6 : 0.25);
-  });
-
-  const w = Math.max(0.8, size.x * 0.96);
-  const d = Math.max(0.8, size.z * 0.96);
-  const t = 0.095;
-  const h = 0.07;
-  const y = maxY + 0.05;
-
-  return (
-    <group position={[center.x, y, center.z]}>
-      <mesh position={[0, 0, d / 2]}>
-        <boxGeometry args={[w + t, h, t]} />
-        <meshStandardMaterial
-          ref={matRef}
-          color={color}
-          emissive={color}
-          emissiveIntensity={baseIntensity}
-          toneMapped={false}
-        />
-      </mesh>
-      <mesh position={[0, 0, -d / 2]}>
-        <boxGeometry args={[w + t, h, t]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={baseIntensity} toneMapped={false} />
-      </mesh>
-      <mesh position={[w / 2, 0, 0]}>
-        <boxGeometry args={[t, h, d]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={baseIntensity} toneMapped={false} />
-      </mesh>
-      <mesh position={[-w / 2, 0, 0]}>
-        <boxGeometry args={[t, h, d]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={baseIntensity} toneMapped={false} />
-      </mesh>
-    </group>
-  );
+function getHdrGlowColor(hex: string, multiplier: number): THREE.Color {
+  const c = new THREE.Color(hex);
+  c.multiplyScalar(multiplier);
+  return c;
 }
 
 function RooftopTrees({
@@ -117,16 +57,15 @@ function RooftopTrees({
 
   const trees = useMemo(() => {
     const pts: [number, number, number, number][] = [];
-    const rx = Math.max(0.45, bounds.size.x * 0.32);
-    const rz = Math.max(0.45, bounds.size.z * 0.32);
+    const rx = Math.max(0.4, bounds.size.x * 0.24);
+    const rz = Math.max(0.4, bounds.size.z * 0.24);
     const offsets = [
-      [-0.75, -0.65, 0.85],
-      [0.65, -0.55, 0.72],
-      [-0.55, 0.65, 0.9],
-      [0.75, 0.6, 0.78],
-      [0.0, 0.05, 0.98],
-      [-0.1, -0.8, 0.68],
-      [0.35, 0.15, 0.65],
+      [-0.65, -0.55, 0.78],
+      [0.55, -0.45, 0.68],
+      [-0.45, 0.55, 0.84],
+      [0.65, 0.5, 0.72],
+      [0.0, 0.05, 0.9],
+      [-0.1, -0.65, 0.64],
     ];
     for (const [ox, oz, s] of offsets) {
       pts.push([bounds.center.x + ox * rx, bounds.maxY, bounds.center.z + oz * rz, s]);
@@ -149,17 +88,17 @@ function RooftopTrees({
     <group ref={groupRef} scale={visible ? 1 : 0.001}>
       {trees.map(([x, y, z, s], i) => (
         <group key={i} position={[x, y, z]} scale={s}>
-          <mesh position={[0, 0.16, 0]} castShadow>
-            <cylinderGeometry args={[0.04, 0.06, 0.32, 6]} />
+          <mesh position={[0, 0.14, 0]} castShadow>
+            <cylinderGeometry args={[0.035, 0.055, 0.28, 6]} />
             <meshStandardMaterial color={isThermal ? "#334155" : "#6b5444"} roughness={0.9} />
           </mesh>
-          <mesh position={[0, 0.48, 0]} castShadow>
-            <dodecahedronGeometry args={[0.3, 1]} />
+          <mesh position={[0, 0.42, 0]} castShadow>
+            <dodecahedronGeometry args={[0.26, 1]} />
             <meshStandardMaterial
-              color={isThermal ? "#2aa373" : "#51994c"}
-              emissive={isThermal ? "#1a7a54" : "#000000"}
-              emissiveIntensity={isThermal ? 0.65 : 0}
-              roughness={0.82}
+              color={isThermal ? "#267c5a" : "#51994c"}
+              emissive={isThermal ? "#165c40" : "#000000"}
+              emissiveIntensity={isThermal ? 0.45 : 0}
+              roughness={0.85}
             />
           </mesh>
         </group>
@@ -194,17 +133,17 @@ function StreetCanopyTrees({ isThermal }: { isThermal: boolean }) {
     <group name="street_trees">
       {spots.map(([x, z, s], i) => (
         <group key={i} position={[x, 0, z]} scale={s}>
-          <mesh position={[0, 0.22, 0]} castShadow>
-            <cylinderGeometry args={[0.045, 0.065, 0.44, 6]} />
+          <mesh position={[0, 0.2, 0]} castShadow>
+            <cylinderGeometry args={[0.04, 0.06, 0.4, 6]} />
             <meshStandardMaterial color={isThermal ? "#2d3948" : "#6b5444"} roughness={0.9} />
           </mesh>
-          <mesh position={[0, 0.62, 0]} castShadow>
-            <dodecahedronGeometry args={[0.34, 1]} />
+          <mesh position={[0, 0.56, 0]} castShadow>
+            <dodecahedronGeometry args={[0.3, 1]} />
             <meshStandardMaterial
-              color={isThermal ? "#226b50" : "#5a9152"}
-              emissive={isThermal ? "#144734" : "#000000"}
-              emissiveIntensity={isThermal ? 0.4 : 0}
-              roughness={0.86}
+              color={isThermal ? "#1f6148" : "#5a9152"}
+              emissive={isThermal ? "#123d2d" : "#000000"}
+              emissiveIntensity={isThermal ? 0.3 : 0}
+              roughness={0.88}
             />
           </mesh>
         </group>
@@ -277,11 +216,12 @@ interface ZoneBoundsInfo {
   center: THREE.Vector3;
   size: THREE.Vector3;
   maxY: number;
-  edgesList: { geometry: THREE.EdgesGeometry; matrix: THREE.Matrix4 }[];
+  roofEdges: { geometry: THREE.EdgesGeometry; matrix: THREE.Matrix4 }[];
+  wallEdges: { geometry: THREE.EdgesGeometry; matrix: THREE.Matrix4 }[];
 }
 
 function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
-  const { mode, activeZones, toggleZone, selectedZoneIndex, reduceMotion, colorBlindScale } = useThermo();
+  const { mode, activeZones, toggleZone, selectedZoneIndex, colorBlindScale } = useThermo();
   const [hoveredZone, setHoveredZone] = useState<ZoneId | null>(null);
   const isThermal = mode === "thermal";
 
@@ -308,7 +248,8 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
     cloned.updateMatrixWorld(true);
 
     const zoneBoxes: Partial<Record<ZoneId, THREE.Box3>> = {};
-    const zoneEdges: Partial<Record<ZoneId, { geometry: THREE.EdgesGeometry; matrix: THREE.Matrix4 }[]>> = {};
+    const zoneRoofEdges: Partial<Record<ZoneId, { geometry: THREE.EdgesGeometry; matrix: THREE.Matrix4 }[]>> = {};
+    const zoneWallEdges: Partial<Record<ZoneId, { geometry: THREE.EdgesGeometry; matrix: THREE.Matrix4 }[]>> = {};
     const contextEdges: { geometry: THREE.EdgesGeometry; matrix: THREE.Matrix4 }[] = [];
 
     cloned.traverse((obj) => {
@@ -316,7 +257,6 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
       obj.castShadow = true;
       obj.receiveShadow = true;
 
-      // Clone geometry and compute real-world box UVs (Blosm exports POSITION + NORMAL without UV)
       obj.geometry = obj.geometry.clone();
       ensureBoxUVs(obj.geometry, 20);
 
@@ -326,7 +266,6 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
         obj.material = obj.material.clone();
       }
 
-      // Match zone by checking mesh name, parent name, and grandparent name
       const matchedZone =
         matchZoneId(obj.name || "") ||
         matchZoneId(obj.parent?.name || "") ||
@@ -339,19 +278,29 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
         (obj.parent?.name || "").toLowerCase().includes("road") ||
         (obj.parent?.name || "").toLowerCase().includes("path");
 
+      const firstMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      const isRoof = (firstMat?.name || "").toLowerCase().includes("roof");
+
       if (matchedZone && !isRoad) {
         obj.userData.zoneId = matchedZone;
         const b = new THREE.Box3().setFromObject(obj);
         if (!zoneBoxes[matchedZone]) {
           zoneBoxes[matchedZone] = b.clone();
-          zoneEdges[matchedZone] = [];
+          zoneRoofEdges[matchedZone] = [];
+          zoneWallEdges[matchedZone] = [];
         } else {
           zoneBoxes[matchedZone]!.union(b);
         }
-        zoneEdges[matchedZone]!.push({
-          geometry: new THREE.EdgesGeometry(obj.geometry, 28),
+
+        const edgeEntry = {
+          geometry: new THREE.EdgesGeometry(obj.geometry, 25),
           matrix: obj.matrixWorld.clone(),
-        });
+        };
+        if (isRoof) {
+          zoneRoofEdges[matchedZone]!.push(edgeEntry);
+        } else {
+          zoneWallEdges[matchedZone]!.push(edgeEntry);
+        }
       } else if (!isRoad) {
         contextEdges.push({
           geometry: new THREE.EdgesGeometry(obj.geometry, 32),
@@ -371,7 +320,8 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
         center,
         size,
         maxY: box.max.y,
-        edgesList: zoneEdges[zId] || [],
+        roofEdges: zoneRoofEdges[zId] || [],
+        wallEdges: zoneWallEdges[zId] || [],
       };
     }
 
@@ -400,11 +350,11 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
 
         if (isRoad) {
           m.map = null;
-          m.color.set(isThermal ? "#1e2736" : "#b3afa5");
+          m.color.set(isThermal ? "#19222e" : "#b5b1a7");
           m.emissive.set("#000000");
           m.emissiveIntensity = 0;
           m.roughness = 0.92;
-          m.metalness = 0.02;
+          m.metalness = 0.04;
           m.needsUpdate = true;
           continue;
         }
@@ -418,30 +368,30 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
           m.color.set(
             isCooled
               ? isThermal
-                ? "#227554"
+                ? "#1c543e"
                 : "#6ca864"
               : isThermal
-                ? "#8c3727"
-                : "#d99f89"
+                ? "#66281e"
+                : "#d9a28d"
           );
           m.emissive.set(accent);
-          m.emissiveIntensity = isThermal ? 0.72 : 0.18;
-          m.roughness = isCooled ? 0.86 : 0.72;
-          m.metalness = 0.05;
+          m.emissiveIntensity = isThermal ? 0.36 : 0.1;
+          m.roughness = isCooled ? 0.88 : 0.72;
+          m.metalness = 0.06;
         } else if (isRoof) {
           m.map = null;
-          m.color.set(isThermal ? "#242e3d" : "#dedad0");
+          m.color.set(isThermal ? "#232d3b" : "#dedad0");
           m.emissive.set("#000000");
           m.emissiveIntensity = 0;
-          m.roughness = 0.88;
+          m.roughness = 0.86;
+          m.metalness = 0.05;
         } else {
-          // Architectural facade wall with crisp procedural window grid
           m.map = wallTex;
           m.color.set("#ffffff");
-          m.emissive.set(isThermal ? "#182230" : "#000000");
-          m.emissiveIntensity = isThermal ? 0.25 : 0;
-          m.roughness = 0.82;
-          m.metalness = 0.04;
+          m.emissive.set(isThermal ? "#16202e" : "#000000");
+          m.emissiveIntensity = isThermal ? 0.22 : 0;
+          m.roughness = 0.78;
+          m.metalness = 0.08;
         }
         m.needsUpdate = true;
       }
@@ -455,18 +405,24 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
     };
   }, [hoveredZone]);
 
-  const groundColor = isThermal ? "#111822" : "#cfcbc1";
+  const groundColor = isThermal ? "#101620" : "#cfcbc1";
 
   return (
     <group>
+      {/* HDRI Studio Environment Reflections */}
+      <Environment
+        preset={isThermal ? "night" : "city"}
+        environmentIntensity={isThermal ? 0.55 : 0.65}
+      />
+
       {/* Dual-Mode Studio + Rim Lighting */}
-      <ambientLight intensity={isThermal ? 0.72 : 0.78} />
+      <ambientLight intensity={isThermal ? 0.55 : 0.68} />
       <hemisphereLight
-        args={[isThermal ? "#7094bd" : "#fffaf0", isThermal ? "#141c27" : "#b8b2a6", isThermal ? 0.85 : 0.88]}
+        args={[isThermal ? "#7094bd" : "#fffaf0", isThermal ? "#121a24" : "#b8b2a6", isThermal ? 0.72 : 0.82]}
       />
       <directionalLight
         position={[16, 24, 14]}
-        intensity={isThermal ? 1.15 : sunIntensity}
+        intensity={isThermal ? 1.05 : sunIntensity}
         color={isThermal ? "#a5cdfc" : "#fff4e2"}
         castShadow
         shadow-mapSize={[2048, 2048]}
@@ -477,7 +433,7 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
       />
       <directionalLight
         position={[-14, 12, -12]}
-        intensity={isThermal ? 0.58 : 0.28}
+        intensity={isThermal ? 0.55 : 0.25}
         color={isThermal ? "#38bdf8" : "#fde68a"}
       />
 
@@ -516,32 +472,42 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
           <lineBasicMaterial
             color={isThermal ? "#465872" : "#a8a397"}
             transparent
-            opacity={isThermal ? 0.42 : 0.35}
+            opacity={isThermal ? 0.38 : 0.3}
           />
         </lineSegments>
       ))}
 
-      {/* Glowing Roof Halos + Architectural Edges + Rooftop Trees + 3D Callout Pins */}
+      {/* Exact Roof-Hugging Glowing Outlines + Rooftop Trees + 3D Callout Pins */}
       {ZONES.map((zone, idx) => {
         const info = zoneBoundsMap[zone.id];
         if (!info) return null;
         const isCooled = activeZones[zone.id];
         const accent = getZoneAccent(isCooled, colorBlindScale);
+        const roofGlowColor = getHdrGlowColor(accent, isThermal ? 2.8 : 1.5);
 
         return (
           <group key={zone.id}>
-            <ZoneRoofHalo
-              center={info.center}
-              size={info.size}
-              maxY={info.maxY}
-              color={accent}
-              isThermal={isThermal}
-              pulse={!reduceMotion}
-            />
+            {/* Exact rotated roof-hugging glowing neon outline (catches Bloom) */}
+            {info.roofEdges.map((edge, i) => (
+              <lineSegments
+                key={`roof-${i}`}
+                geometry={edge.geometry}
+                matrixAutoUpdate={false}
+                matrix={edge.matrix}
+              >
+                <lineBasicMaterial color={roofGlowColor} toneMapped={false} />
+              </lineSegments>
+            ))}
 
-            {info.edgesList.map((edge, i) => (
-              <lineSegments key={i} geometry={edge.geometry} matrixAutoUpdate={false} matrix={edge.matrix}>
-                <lineBasicMaterial color={accent} transparent opacity={isThermal ? 0.9 : 0.72} />
+            {/* Subtle matching vertical wall edges */}
+            {info.wallEdges.map((edge, i) => (
+              <lineSegments
+                key={`wall-${i}`}
+                geometry={edge.geometry}
+                matrixAutoUpdate={false}
+                matrix={edge.matrix}
+              >
+                <lineBasicMaterial color={accent} transparent opacity={isThermal ? 0.55 : 0.4} />
               </lineSegments>
             ))}
 
@@ -567,9 +533,9 @@ function GriffintownRealModel({ sunIntensity }: { sunIntensity: number }) {
         far={12}
       />
 
-      {/* Selective Post-Processing Bloom on Emissive Roof Halos */}
+      {/* Selective Post-Processing Bloom on Exact Roof-Hugging Outlines */}
       <EffectComposer multisampling={4}>
-        <Bloom mipmapBlur luminanceThreshold={1.0} intensity={isThermal ? 0.95 : 0.32} />
+        <Bloom mipmapBlur luminanceThreshold={1.0} intensity={isThermal ? 0.85 : 0.28} />
       </EffectComposer>
     </group>
   );
@@ -669,7 +635,7 @@ export function GriffintownScene() {
     { collapsed: true }
   );
 
-  const bgHex = mode === "thermal" ? "#0f151e" : "#d6d3cb";
+  const bgHex = mode === "thermal" ? "#0e141d" : "#d6d3cb";
 
   return (
     <div className="fixed inset-0 w-screen h-dvh">

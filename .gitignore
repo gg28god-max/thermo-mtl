@@ -25,10 +25,11 @@ yarn-error.log*
 # vercel
 .vercel
 
-# raw osm map cache
+# raw osm map cache & kitbash source files
 *.osm
 *.osm.pbf
 Blender-Blosm/
+assets_raw/
 
 # typescript
 *.tsbuildinfo
